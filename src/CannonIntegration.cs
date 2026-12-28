@@ -1,4 +1,5 @@
 using System;
+using HarmonyLib;
 using Hansa;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
@@ -12,6 +13,37 @@ public static class CannonIntegration
     [ThreadStatic] public static EntityKraken CannonTarget;
     [ThreadStatic] public static float CannonHitDamage;
     [ThreadStatic] public static EntityShip CannonShip;
+
+    // Ships' members below are private, so a Ships update can rename them. Each patch stands alone: one that does not
+    // fit is logged with what the player loses, and the caller goes on to register the population's save handlers.
+    public const int ShipsPatches = 3;
+    public static int PatchShips(Harmony harmony, ILogger logger)
+    {
+        int applied = 0;
+        if (TryPatch(harmony, logger, typeof(CannonShots), "Strike", nameof(BeforeStrike), nameof(AfterStrike),
+            "cannon hits hurt a Kraken only as ordinary weapons do and don't provoke it against the firing ship")) applied++;
+        if (TryPatch(harmony, logger, typeof(CannonShots), "FirstCreature", nameof(BeforeFirstCreature), null,
+            "cannon balls meet a Kraken only at its plain hitbox, not at its arms")) applied++;
+        if (TryPatch(harmony, logger, typeof(EntityShip), "ServerTick", nameof(BeforeShipTick), null,
+            "a Kraken's grip doesn't slow the ship")) applied++;
+        return applied;
+    }
+
+    public static bool TryPatch(Harmony harmony, ILogger logger, Type type, string method, string prefix, string finalizer, string loss)
+    {
+        try
+        {
+            var target = AccessTools.DeclaredMethod(type, method) ?? throw new MissingMethodException(type.FullName, method);
+            harmony.Patch(target, prefix: new HarmonyMethod(typeof(CannonIntegration), prefix),
+                finalizer: finalizer == null ? null : new HarmonyMethod(typeof(CannonIntegration), finalizer));
+            return true;
+        }
+        catch (Exception e)
+        {
+            logger.Error("[seamonsters] This version of Ships does not fit: {0}.{1} could not be patched, so {2}. {3}", type.Name, method, loss, e.Message);
+            return false;
+        }
+    }
 
     public struct StrikeState
     {
@@ -58,7 +90,7 @@ public static class CannonIntegration
         if (entities == null) return false;
         foreach (var entity in entities)
         {
-            if (entity.Pos.Dimension != (b.From?.Pos.Dimension ?? 0) || b.Through.Contains(entity.EntityId)
+            if (entity.Pos.Dimension != b.Dimension || b.Through.Contains(entity.EntityId)
                 || entity == b.Firer && b.Travel < b.D.SelfSafe) continue;
             double t;
             if (entity is EntityKraken monster)

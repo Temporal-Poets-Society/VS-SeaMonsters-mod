@@ -19,6 +19,7 @@ public sealed class SeaMonstersMod : ModSystem
     public DeepWater Water;
     public readonly Dictionary<long, EntityKraken> Loaded = new();
     public ICoreServerAPI Server;
+    public int PatchesOnShips { get; private set; }
     Harmony harmony;
     long spawnTick;
     readonly AutomaticSpawnClock spawnClock=new();
@@ -41,14 +42,7 @@ public sealed class SeaMonstersMod : ModSystem
         api.StoreModConfig(Config, "seamonsters.json");
         Water = new DeepWater(api, Config);
         harmony = new Harmony("seamonsters.kraken");
-        // Patches are scoped to this mod and do not change the Hansa assembly on disk.
-        harmony.Patch(AccessTools.Method(typeof(Hansa.CannonShots), "Strike"),
-            prefix: new HarmonyMethod(typeof(CannonIntegration), nameof(CannonIntegration.BeforeStrike)),
-            finalizer: new HarmonyMethod(typeof(CannonIntegration), nameof(CannonIntegration.AfterStrike)));
-        harmony.Patch(AccessTools.Method(typeof(Hansa.CannonShots), "FirstCreature"),
-            prefix: new HarmonyMethod(typeof(CannonIntegration), nameof(CannonIntegration.BeforeFirstCreature)));
-        harmony.Patch(AccessTools.Method(typeof(Hansa.EntityShip), "ServerTick"),
-            prefix: new HarmonyMethod(typeof(CannonIntegration), nameof(CannonIntegration.BeforeShipTick)));
+        PatchesOnShips = CannonIntegration.PatchShips(harmony, api.Logger);
         api.Event.SaveGameLoaded += Load;
         api.Event.GameWorldSave += Save;
         api.Event.OnEntitySpawn += Track;
@@ -207,7 +201,7 @@ public sealed class SeaMonstersMod : ModSystem
             .HandleWith(args =>
             {
                 var p = args.Caller.Player.Entity.Pos;
-                double x = p.X - Math.Sin(p.Yaw) * 100, z = p.Z - Math.Cos(p.Yaw) * 100;
+                var (x, z) = Ahead(p, 100);
                 Survey(p);
                 if (!TrySpawn(x, z, p.Dimension, out var monster, out string error, ignorePopulationLimits: true)) return TextCommandResult.Error(error);
                 var ship = api.ModLoader.GetModSystem<Hansa.HansaMod>()?.ServerShips
@@ -217,6 +211,9 @@ public sealed class SeaMonstersMod : ModSystem
                 return TextCommandResult.Success($"Kraken {monster.EntityId}, ocean {Population.Root(monster.Ocean)}, spawned 100 blocks ahead (admin population override).{(ship != null ? " Pursuing your ship." : "")}");
             }).EndSubCommand();
     }
+
+    // A level look has pitch pi in this game, so its view vector is (sin yaw, cos yaw).
+    public static (double X, double Z) Ahead(EntityPos p, double distance) => (p.X + Math.Sin(p.Yaw) * distance, p.Z + Math.Cos(p.Yaw) * distance);
 
     string Status()
     {

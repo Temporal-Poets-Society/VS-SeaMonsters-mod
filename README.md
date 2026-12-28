@@ -1,11 +1,15 @@
 # Sea Monsters
 
+> **Source for game 1.23, in development - not a release.** This branch holds the code of 0.3.0-rc.3 for the game's 1.23
+> pre-release. It changes, and there is no download for it yet. For game 1.22 use the released version: the `main` branch
+> and the [releases](https://github.com/Temporal-Poets-Society/VS-SeaMonsters-mod/releases). Don't open a world you care about with a build of this branch.
+
 A Vintage Story mod that adds rare, giant Krakens corrupted by the Rust world to the deep oceans. They hunt the
 crewed ships of the [Ships](https://mods.vintagestory.at/ships) mod: they chase a ship, circle it as a warning, grab
 the hull and crush or bite it until cannon fire drives them off or kills them. Breached hull panels let water in, and
 the ship can flood and sink.
 
-Version **0.2.4**. Downloads: [GitHub releases](https://github.com/Temporal-Poets-Society/VS-SeaMonsters-mod/releases).
+Version **0.3.0-rc.3**, a test version for the game's 1.23 pre-release; 0.2.4 is the version for game 1.22. Downloads: [GitHub releases](https://github.com/Temporal-Poets-Society/VS-SeaMonsters-mod/releases).
 Mod DB page: [mods.vintagestory.at/seamonsters](https://mods.vintagestory.at/seamonsters).
 
 This is an early release, mainly for testing and feedback. The current version focuses on the Kraken and the Ships
@@ -13,18 +17,16 @@ caravel.
 
 ## Requirements
 
-- **Vintage Story 1.22** (the mod declares 1.22.0 as its minimum; it is built and tested against 1.22.7).
-- **[Ships](https://mods.vintagestory.at/ships)**, declared minimum 0.1.0-dev.18. Version 0.2.4 is tested with
-  Ships 0.1.1.
+- **Vintage Story 1.23.0-pre.4** or later. Game 1.22 needs Sea Monsters 0.2.4.
+- **[Ships](https://mods.vintagestory.at/ships) 0.2.0-dev.5** or later; tested with 0.2.0-dev.16.
 - Install on the server and on every client.
 
 ## Compatibility
 
 - **[Sea](https://mods.vintagestory.at/sea) is optional** since 0.2.4. Sea Monsters reads the waves and the open-sea
   shelter through the open sea contracts (`seacontracts:surface` and `seacontracts:seastate`), which Sea 0.6.0-pre.1
-  and later publish. With Sea, the Kraken swims in Sea's waves. Without it, the water is calm and natural spawns
-  follow the game's own ocean map. Tested with Ships 0.1.1, with and without Sea 0.6.0-pre.1. Versions before 0.2.4
-  require Sea.
+  and later publish; tested with Sea 0.7.0-rc.5. With Sea, the Kraken swims in Sea's waves. Without it, the water is calm and natural spawns
+  follow the game's own ocean map. Versions before 0.2.4 require Sea.
 - **[Earth](https://mods.vintagestory.at/earth)** is recommended but not required. The mod is designed for Earth and
   Ships, but it has no Earth-specific behaviour, and natural spawning in Earth worlds has not been verified yet.
 - Other world generators, ship mods and mod combinations have not been tested.
@@ -33,7 +35,7 @@ caravel.
 ## Install
 
 1. Quit Vintage Story completely.
-2. Put `seamonsters-0.2.4.zip` in `%APPDATA%\VintagestoryData\Mods`, next to Ships (and Sea, if you use it). Remove
+2. Put `seamonsters-0.3.0-rc.3.zip` in `%APPDATA%\VintagestoryData\Mods`, next to Ships (and Sea, if you use it). Remove
    any older Sea Monsters ZIP: keep only one version.
 3. For multiplayer, install it on the server and on every client.
 4. Start the game. Server settings are created at `VintagestoryData/ModConfig/seamonsters.json`.
@@ -194,10 +196,10 @@ attacking.
 
 ## Known limitations
 
-- Only the Ships caravel is tested, on both sides and with modest pitch and roll. Other ship designs, including the
-  carrack, still need playtesting.
+- Only two Ships designs are tested: the caravel, on both sides and with modest pitch and roll, and the nao, in the
+  server self-test only. How the grip looks on the nao, and all other designs, still need playtesting.
 - Multiplayer rendering and waking crew in bunks with connected players have not been playtested.
-- Swivel-gun hits are handled but have not been tried in play.
+- Swivel-gun hits pass the self-test on the nao but have not been tried in play.
 - A second ship moving across the warning circle is untested, and a ship blocking the Kraken's final approach makes it
   wait there.
 - Spawning uses game depth only: the 14-block minimum is measured in blocks, not by a continental shelf.
@@ -235,11 +237,11 @@ dotnet run --project tests/SeaMonstersTests -c Release
 ./tools/run-selftest.ps1
 ```
 
-- `prepare-libraries.ps1` also copies the Ships caravel definition to `.dependencies/ships-caravel.json` for the
-  offline tests. `GameLibraries` can be passed to MSBuild instead. Game and dependency DLLs are references only and are
+- `prepare-libraries.ps1` also copies the Ships caravel definition and the game's entity shader to `.dependencies/` for
+  the offline tests. The scripts take the game from `-GamePath`, then `VINTAGE_STORY`, then the 1.23 pre-release folder. `GameLibraries` can be passed to MSBuild instead. Game and dependency DLLs are references only and are
   not included in the mod ZIP.
 - A Release build writes the mod to `bin/Release/mod` and packages it as `release/seamonsters-<version>.zip`.
-- The offline tests cover cannon and swivel energy scaling, exterior panel selection, pursuit and warning timing, lap
+- The offline tests cover the patches on Ships' private methods, cannon and swivel energy scaling, exterior panel selection, pursuit and warning timing, lap
   counts, aggression, crew detection, damage balance, population merging, saving and loading, cannon collision,
   native model parsing and actual caravel hull breaches. They also check mantle clearance, all eight wrapping arms
   through their motion, skinning matrices, the mesh vertices on both sides of the ship, client pose blending, and
@@ -247,10 +249,10 @@ dotnet run --project tests/SeaMonstersTests -c Release
 - `run-selftest.ps1` is optional. It starts a separate headless server on localhost port **42598** (it refuses
   42597), checks the port is free, and stops its server after a timeout. It plays a complete encounter against a moving
   ship, including approach, attachment, retaliation, population overrides, the beak, flooding and sinking; running it
-  again checks that the saved Kraken reloads after a restart. It takes `-GamePath`, `-HansaBuild`, `-SeaBuild`
-  (pass `-SeaBuild ''` to test with Ships alone), `-Port` and `-TimeoutSeconds`, uses the packaged release ZIP, keeps
-  its worlds under `testserver/`, and reads a base server config from `testserver/serverconfig.json`, which is not in
-  the repository. The self-test does nothing in normal worlds.
+  again checks that the saved Kraken reloads after a restart. It takes `-GamePath`, `-HansaBuild` and `-SeaBuild` (each a
+  built mod folder or a packaged ZIP; pass `-SeaBuild ''` to test with Ships alone), `-Ship`, `-TestRoot`, `-Port` and
+  `-TimeoutSeconds`, uses the packaged release ZIP and keeps its worlds under `testserver/`. The self-test does nothing
+  in normal worlds.
 
 ### Model and textures
 

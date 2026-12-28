@@ -46,7 +46,7 @@ full 64px tile. Geometry, face rotations, animation data and glow flags are
 unchanged. The documentation renderer samples the new textures with nearest
 neighbour projection, including a mask sized from the actual skin texture.
 The original `kraken-corruption-atlas.png`, previous release ZIPs and a separate
-pre-edit backup remain preserved. Verification.
+pre-edit backup remain preserved. The 0.2.1 verification is in Git history (tag `archive/docs-2026-11-29`).
 
 ### Final edit prompt (built-in ImageGen)
 

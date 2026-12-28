@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "seamonsters",
   "name": "Sea Monsters",
-  "version": "0.2.4",
+  "version": "0.3.0-rc.3",
   "description": "Rust-corrupted giant Krakens patrol deep oceans, circle and crush the ships of the Ships mod. Fight back with cannons and swivel guns before breached hull panels flood the ship.",
   "authors": ["Sea Monsters contributors"],
   "side": "Universal",
   "requiredOnClient": true,
   "requiredOnServer": true,
-  "dependencies": { "game": "1.22.0", "ships": "0.1.0-dev.18" }
+  "dependencies": { "game": "1.23.0-pre.4", "ships": "0.2.0-dev.5" }
 }

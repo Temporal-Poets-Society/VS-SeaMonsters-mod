@@ -32,6 +32,17 @@ public static class KrakenGrip
             side*(HalfWidth(ship.Def)+clearance), out double x, out double y, out double z);
         return new Vec3d(x,y,z);
     }
+    // Where to steer for the grip: past the end of the hull first, then along her side. Straight at the grip from right
+    // ahead or astern, the end of the hull lay across every heading and held the Kraken there (SM-0006).
+    public static Vec3d Course(EntityShip ship, Vec3d position, int side)
+    {
+        var grip=Anchor(ship,1,side); var goal=ship.WorldToLocal(grip.X,grip.Y,grip.Z); var here=ship.WorldToLocal(position.X,position.Y,position.Z);
+        var grid=ship.Grid??ship.Def.Grid; double reach=BodyRadius*Math.Sqrt(2);
+        bool beyond=here.X>grid.MaxX || here.X<grid.OX;
+        if(!beyond || here.Z*side>=goal.Z*side-.5) return grip;
+        ship.LocalToWorld(Math.Clamp(here.X,grid.OX-reach,grid.MaxX+reach),goal.Y,goal.Z,out double x,out double y,out double z);
+        return new Vec3d(x,y,z);
+    }
     // How far from a ship's origin the body box can still meet its grid. BodyBlocked boxes the body's corners,
     // which lie within BodyRadius·√2 of its centre on each horizontal axis at any yaw; 2 more for roll and pitch.
     public static double Clearance(EntityShip ship)
@@ -127,6 +138,10 @@ public static class KrakenGrip
         return false;
     }
 
+    // A mast stands in the middle of an arm's lane on some ships (the nao's mainmast): only then the arm steps round it, still
+    // clear of its neighbours, before it settles for a grip on the near side.
+    static readonly double[][] LaneOffsets={new[]{0.0,-.3,.3}}, CrossingOffsets={new[]{0.0,-.3,.3},new[]{-.6,.6,-.9,.9,-1.2,1.2,-1.5,1.5}};
+
     public static Vec3d[] ArmPoints(EntityKraken kraken, EntityShip ship, int arm, double turn, double closure, double clock, Vec3d offset=null)
     {
         double angle=arm*Math.PI/4;
@@ -192,10 +207,11 @@ public static class KrakenGrip
         // Adapt the crossing height to current fittings within this arm's own
         // sector. Tall masts/rigging use a near-side hull grip instead of collecting
         // every arm into the same deck opening or moving the body.
+        foreach(var offsets in branch>0?CrossingOffsets:LaneOffsets)
         for(int rise=0;rise<=(branch>0?4:0) && !foundLane;rise++)
         {
             edge=branch>0?ship.Def.DeckY+4+rise:Keel(ship.Def)-KeelClearance;
-            foreach(double laneOffset in new[]{0.0,-.3,.3})
+            foreach(double laneOffset in offsets)
                 if(Clear(preferred+laneOffset)) { lane=preferred+laneOffset; foundLane=true; break; }
         }
         if(!foundLane)

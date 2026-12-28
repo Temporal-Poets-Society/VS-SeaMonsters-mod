@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-GAME = Path(os.environ["APPDATA"]) / "Vintagestory/assets/game"
+GAME = Path(os.environ.get("VINTAGE_STORY") or Path(os.environ["APPDATA"]) / "Vintagestory-1.23.0-pre.4") / "assets/game"
 
 
 class PixelFormat(c.Structure):

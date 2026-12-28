@@ -2,8 +2,10 @@ bin/
 obj/
 .dependencies/
 testserver/
+.claude/worktrees/
 tests/**/bin/
 tests/**/obj/
 __pycache__/
 tools/art/*-checks.txt
 tools/art/pulse-entityshader-test.fsh
+release/

@@ -5,7 +5,7 @@ using Vintagestory.API.MathTools;
 
 namespace SeaMonsters;
 
-public sealed class KrakenAnimationManager(EntityKraken kraken) : AnimationManager
+public sealed class KrakenAnimationManager(EntityKraken kraken) : AnimationManager(kraken)
 {
     double turn,closure,clock;
     bool initialized;

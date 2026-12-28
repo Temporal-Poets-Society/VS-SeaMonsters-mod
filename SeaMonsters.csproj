@@ -5,7 +5,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>SeaMonsters</AssemblyName>
     <RootNamespace>SeaMonsters</RootNamespace>
-    <Version>0.2.4</Version>
+    <Version>0.3.0-rc.3</Version>
     <RestoreConfigFile>$(MSBuildProjectDirectory)\NuGet.Config</RestoreConfigFile>
     <EnableDefaultItems>false</EnableDefaultItems>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>

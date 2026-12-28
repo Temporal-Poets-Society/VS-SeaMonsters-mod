@@ -111,7 +111,6 @@ public sealed class EntityKraken : EntityAgent
             if(Brain.Phase==KrakenPhase.Approach && GripTurn<.001)
                 GripSide=target.WorldToLocal(Pos.X,Pos.Y,Pos.Z).Z<0?-1:1;
             var grip = KrakenGrip.Anchor(target,1,GripSide);
-            double gx=grip.X,gz=grip.Z;
             contact = Pos.XYZ.DistanceTo(grip) < 1.5 && GripTurn > .99;
             radius = KrakenGrip.CircleRadius(target, ships);
             double distance = Math.Sqrt(DistanceSquared(target));
@@ -139,7 +138,8 @@ public sealed class EntityKraken : EntityAgent
                 case KrakenPhase.Approach:
                 case KrakenPhase.Windup:
                 case KrakenPhase.Grab:
-                    desiredX = gx; desiredZ = gz;
+                    var course = KrakenGrip.Course(target, Pos.XYZ, GripSide);
+                    desiredX = course.X; desiredZ = course.Z;
                     gripHeight = KrakenGrip.Anchor(target, GripTurn,GripSide).Y;
                     speed = cfg.PursuitSpeed;
                     break;

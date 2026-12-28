@@ -11,6 +11,6 @@
     <ProjectReference Include="..\..\SeaMonsters.csproj" />
     <Reference Include="$(NetCoreRuntimeDir)\System.*.dll" Exclude="$(NetCoreRuntimeDir)\System.Private.*.dll;$(NetCoreRuntimeDir)\System.IO.Compression.Native.dll" Private="false" />
     <Reference Include="$(NetCoreRuntimeDir)\System.Private.CoreLib.dll;$(NetCoreRuntimeDir)\netstandard.dll;$(NetCoreRuntimeDir)\mscorlib.dll" Private="false" />
-    <Reference Include="..\..\.dependencies\VintagestoryAPI.dll;..\..\.dependencies\Newtonsoft.Json.dll;..\..\.dependencies\protobuf-net.dll;..\..\.dependencies\0Harmony.dll;..\..\.dependencies\Ships.dll" Private="true" />
+    <Reference Include="..\..\.dependencies\VintagestoryAPI.dll;..\..\.dependencies\Newtonsoft.Json.dll;..\..\.dependencies\protobuf-net.dll;..\..\.dependencies\0Harmony.dll;..\..\.dependencies\Mono*.dll;..\..\.dependencies\Ships.dll" Private="true" />
   </ItemGroup>
 </Project>

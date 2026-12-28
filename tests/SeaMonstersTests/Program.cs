@@ -195,8 +195,7 @@ static class Program
             && Math.Abs(KrakenRustGlow.Strength(8,0)-KrakenRustGlow.Strength(0,0))<.00001
             && KrakenRustGlow.Strength(4,0,false)==0,
             "rust breathes smoothly over eight seconds within a 12–55% range and stops on death");
-        string gameShader=File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "Vintagestory/assets/game/shaders/entityanimated.fsh"));
+        string gameShader=File.ReadAllText(Path.Combine(root,".dependencies/entityanimated.fsh"));
         string pulsedShader=KrakenRustGlow.Inject(gameShader);
         Check(pulsedShader!=null && pulsedShader.Contains("(renderFlags & 255) == 1")
             && pulsedShader.Contains("texColor.r - texColor.g")
@@ -218,7 +217,7 @@ static class Program
         Check(triplets,"all animation channels have complete XYZ triplets for the game's interpolator");
         foreach(var element in engineShape.Elements) element.ResolveReferences();
         engineShape.InitForAnimations(null,"kraken");
-        foreach(var animation in engineShape.Animations) animation.GenerateAllFrames(engineShape.Elements,engineShape.JointsById);
+        foreach(var animation in engineShape.Animations) animation.GenerateAllFrames(engineShape.Elements,engineShape.JointsById,new AssetLocation("seamonsters:kraken"));
         Check(engineShape.JointsById.Count==43 && engineShape.Animations.All(a=>a.PrevNextKeyFrameByFrame.Length==a.QuantityFrames),
             "game animation compiler builds every frame of all eight animations");
         var entity = new EntityKraken(); entity.Pos.SetPos(0,0,0);
@@ -228,6 +227,14 @@ static class Program
         Check(KrakenGeometry.FirstHit(entity, new Vec3d(-30,20,0), new Vec3d(60,0,0)) == double.MaxValue, "cannon shots above the creature miss");
         Check(KrakenGeometry.FirstHit(entity, new Vec3d(-5,0,-9), new Vec3d(10,0,0)) < 1, "cannons can hit arms beyond the mantle");
 
+        // The three patches must fit the Ships.dll built against, and one that does not fit must not stop the others.
+        var harmony=new HarmonyLib.Harmony("seamonsters.test");
+        var patchLog=System.Reflection.DispatchProxy.Create<ILogger,CountingLogger>(); var patchCount=(CountingLogger)(object)patchLog;
+        Check(CannonIntegration.PatchShips(harmony,patchLog)==CannonIntegration.ShipsPatches && patchCount.Errors==0,"all patches on Ships fit this Ships.dll");
+        bool missing=CannonIntegration.TryPatch(harmony,patchLog,typeof(CannonShots),"RenamedStrike",nameof(CannonIntegration.BeforeStrike),null,"test");
+        bool changed=CannonIntegration.TryPatch(harmony,patchLog,typeof(Ballistics),nameof(Ballistics.Energy),nameof(CannonIntegration.BeforeStrike),null,"test");
+        Check(!missing && !changed && patchCount.Errors==2,"a renamed or changed Ships member is logged as an error and does not throw");
+        harmony.UnpatchAll("seamonsters.test");
         var cannon = new CannonDef();
         var standardBall = new CannonShots.Ball { D=cannon, Mass=cannon.ShotMass };
         var swivelBall = new CannonShots.Ball { D=cannon, Mass=SwivelGun.ShotKg };
@@ -364,7 +371,7 @@ static class Program
         // Grow the fixture grid so the tall test obstruction isn't silently clipped.
         int tallNY=(int)Math.Ceiling((def.DeckY+17-def.Grid.OY)/def.Grid.V);
         var changedGrid=new VoxelGrid(def.Grid.OX,def.Grid.OY,def.Grid.OZ,def.Grid.NX,tallNY,def.Grid.NZ,
-            def.Grid.V,new byte[(def.Grid.NX*tallNY*def.Grid.NZ+7)/8]);
+            def.Grid.V);
         for(int i=0;i<def.Grid.NX;i++) for(int j=0;j<def.Grid.NY;j++) for(int k=0;k<def.Grid.NZ;k++)
             if(def.Grid.Solid(i,j,k)) changedGrid.Fill(new[]{def.Grid.OX+i*def.Grid.V,def.Grid.OY+j*def.Grid.V,def.Grid.OZ+k*def.Grid.V,
                 def.Grid.OX+(i+1)*def.Grid.V,def.Grid.OY+(j+1)*def.Grid.V,def.Grid.OZ+(k+1)*def.Grid.V});
@@ -623,6 +630,49 @@ static class Program
             for(int yaw=0;yaw<360;yaw+=15) { swimmer.Pos.Yaw=(float)(yaw*Math.PI/180); raftClear&=!KrakenGrip.BodyBlocked(swimmer,rafted,swimmer.Pos.XYZ,0); }
         }
         Check(raftClear && raftRadius<alone+12,$"a ship moored alongside keeps the circle clear and close ({raftRadius:0.0} blocks)");
+        // SM-0008: the nao's mainmast stands in the lane of one upper arm, which then stayed on the near side.
+        var nao=JsonConvert.DeserializeObject<ShipDefinition>(File.ReadAllText(Path.Combine(root,".dependencies/ships-nao.json"))); nao.Init();
+        int naoArms=0; bool naoClear=true; double closest=double.MaxValue;
+        foreach(int side in new[]{1,-1})
+        {
+            var held=new EntityShip { Def=nao }; held.Pos.SetPos(100,100,100); held.Pos.Yaw=.7f;
+            var holder=new EntityKraken { GripTurn=1,GripClosure=1,GripSide=side }; holder.Pos.SetPos(KrakenGrip.Anchor(held,1,side)); holder.Pos.Yaw=KrakenGrip.Facing(held,side);
+            var lanes=new List<double>();
+            for(int arm=2;arm<=5;arm++)
+            {
+                for(int tick=0;tick<=40;tick++)
+                {
+                    var points=KrakenGrip.ArmPoints(holder,held,arm,1,tick/40.0,tick*.1);
+                    for(int joint=0;joint<5;joint++) naoClear&=!KrakenGrip.SegmentBlocked(held,points[joint],points[joint+1],KrakenGrip.ArmRadius(joint));
+                }
+                var grip=KrakenGrip.ArmPoints(holder,held,arm,1,1,0).Select(p=>held.WorldToLocal(p.X,p.Y,p.Z)).ToArray();
+                if(grip[5].Z*side<0) naoArms++; lanes.Add(grip[2].X);
+            }
+            lanes.Sort(); for(int i=1;i<4;i++) closest=Math.Min(closest,lanes[i]-lanes[i-1]);
+        }
+        Check(naoArms==8 && naoClear && closest>2.8,$"on the nao all four upper arms reach over the deck from either side, round her mainmast ({naoArms} of 8, {closest:0.0} blocks apart, clear of her: {naoClear})");
+
+        bool ahead=true;
+        for(int deg=0;deg<360;deg+=30)
+        {
+            var eye=new Vintagestory.API.Common.Entities.EntityPos(10,0,20,(float)(deg*Math.PI/180),(float)Math.PI,0); var view=eye.GetViewVector(); var (aheadX,aheadZ)=SeaMonstersMod.Ahead(eye,100);
+            ahead&=Math.Abs(aheadX-10-view.X*100)<.01 && Math.Abs(aheadZ-20-view.Z*100)<.01;
+        }
+        Check(ahead,"/seamonsters spawn's place lies where the caller looks, not behind (SM-0007)");
+
+        // SM-0006: turning in from right ahead or astern, the Kraken shuffled against the end of the hull until its approach
+        // timed out. Its own tick hunts a ship from all round, circling either way, calm and enraged.
+        foreach(double way in new[]{0.0,1.0,3.0})
+        {
+            int hunts=0; double longest=0; string worst=""; var late=new List<string>();
+            for(int deg=0;deg<360;deg+=5) foreach(int id in new[]{3,4}) foreach(bool enraged in new[]{false,true})
+            {
+                var sea=new OpenWater(def,deg*Math.PI/180,55,id); double seconds=sea.Approach(way,enraged); string from=$"{deg}° id {id}{(enraged?" enraged":"")}";
+                hunts++; if(seconds>longest) { longest=seconds; worst=from; }
+                if(seconds>15) late.Add($"{from} {seconds:0} s");
+            }
+            Check(late.Count==0,$"from every side of a ship {(way==0?"lying still":$"making {way:0} m/s")} the Kraken turns in and takes hold within 15 s ({late.Count} of {hunts} late, longest {longest:0.0} s from {worst}) {string.Join(", ",late.Take(8))}");
+        }
         Console.WriteLine($"{checks} checks, {failures} failures; Kraken hull damage: {hits} panel hits, {leaks:0.000} cubic metres/second leaking.");
         return failures==0?0:1;
     }
@@ -654,10 +704,11 @@ public class FakeApi : System.Reflection.DispatchProxy
 // The game's LoggerBase cannot start outside the game, so the logger is a proxy too: it counts warnings.
 public class CountingLogger : System.Reflection.DispatchProxy
 {
-    public int Warnings;
+    public int Warnings, Errors;
     protected override object Invoke(System.Reflection.MethodInfo method, object[] args)
     {
         if (method.Name == "Warning") Warnings++;
+        if (method.Name == "Error") Errors++;
         return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
     }
 }
